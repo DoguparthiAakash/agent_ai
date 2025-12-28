@@ -4,26 +4,45 @@ import glob
 def load_from_folder(path: str) -> str:
     """
     Recursively loads text from all supported files in a directory.
-    Supported extensions: .txt, .md, .py, .js, .html, .css, .json
+    Also supports loading a single file directly.
+    Supported extensions: .txt, .md, .py, .js, .html, .css, .json, .csv, .pdf
     """
     if not os.path.exists(path):
         raise FileNotFoundError(f"The path {path} does not exist.")
     
-    text_data = []
-    extensions = ['*.txt', '*.md', '*.py', '*.js', '*.html', '*.css', '*.json', '*.csv', '*.pdf']
-    
-    # Normalize path
     path = os.path.expanduser(path)
+    text_data = []
+    files_found = 0
     
+    # Case 1: Single File
+    if os.path.isfile(path):
+        print(f"Loading single file: {path}")
+        try:
+            with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+                content = f.read()
+                if content.strip():
+                    text_data.append(content)
+                    files_found += 1
+        except Exception as e:
+            print(f"Error reading file {path}: {e}")
+            
+        if not text_data:
+             print("Warning: File was empty or could not be read.")
+        return "\n\n".join(text_data)
+
+    # Case 2: Directory
     print(f"Scanning {path} for data...")
     
-    files_found = 0
+    extensions = ['*.txt', '*.md', '*.py', '*.js', '*.html', '*.css', '*.json', '*.csv', '*.pdf', 'data-*'] # Added data-* for the user's specific case if they pass folder
+    
     text_columns = ['comment_text', 'text', 'body', 'content', 'comment', 'prompt', 'response', 'instruction', 'input', 'output']
 
     for ext in extensions:
         # Recursive search for each extension
         search_pattern = os.path.join(path, '**', ext)
         for filepath in glob.glob(search_pattern, recursive=True):
+            if not os.path.isfile(filepath): continue
+            
             try:
                 if filepath.endswith('.csv'):
                     import csv
@@ -106,7 +125,7 @@ def load_from_folder(path: str) -> str:
                             print(f"Error parsing JSON {filepath}: {json_e}")
 
                 else:
-                    # Regular text handling
+                    # Regular text handling (includes .txt, .md, and extensionless if matched by data-*)
                     with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
                         content = f.read()
                         if content.strip(): # Skip empty files
