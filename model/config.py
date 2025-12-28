@@ -4,7 +4,7 @@ from dataclasses import dataclass
 class ModelConfig:
     vocab_size: int = 5004  # 5000 Words + 4 Specials
     batch_size: int = 32
-    block_size: int = 128   # Words carry more info, so 128 words is a lot of context
+    block_size: int = 256   # Increased context (256 Words)
     n_embd: int = 384       # Increased embedding for word nuances
     n_head: int = 12
     n_layer: int = 12
