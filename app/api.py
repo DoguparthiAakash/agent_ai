@@ -31,6 +31,7 @@ class ChatRequest(BaseModel):
 
 class TrainRequest(BaseModel):
     data_path: str
+    category: str = "text"  # Default category
 
 def get_agent():
     global agent
@@ -64,6 +65,7 @@ async def chat(request: ChatRequest):
 class AutoTrainRequest(BaseModel):
     topic: str = None
     url: str = None
+    category: str = "text"  # Default category
 
 @app.post("/api/train")
 async def trigger_training(request: TrainRequest):
@@ -82,13 +84,14 @@ async def trigger_training(request: TrainRequest):
             import importlib
             importlib.reload(train.train)
             
-            # Pass the job object
-            train.train.train(dataset_path=path, job=job)
+            # Pass the job object and category
+            train.train.train(dataset_path=path, job=job, category=request.category)
             
             # Reload agent if successful
             global agent
-            agent = InferenceEngine(model_path=f"sail_{job.id}.pt")
-            print("Training Complete & Agent Reloaded")
+            # CONTINUOUS LEARNING: Always load sail.pt
+            agent = InferenceEngine(model_path="sail.pt")
+            print("Training Complete & Agent Reloaded (sail.pt)")
         except Exception as e:
             print(f"Training Failed: {e}")
             job.status = "failed"
@@ -119,7 +122,8 @@ async def trigger_auto_training(request: AutoTrainRequest):
             job.message = "Collecting data..."
             if request.topic:
                 print(f"Collecting data for topic: {request.topic}")
-                text_data = collector.collect_from_wikipedia(request.topic)
+                # Use new multi-source collector with category filtering
+                text_data = collector.search_and_collect(request.topic, category=request.category)
             elif request.url:
                 print(f"Collecting data from URL: {request.url}")
                 text_data = collector.collect_from_url(request.url)
@@ -136,13 +140,13 @@ async def trigger_auto_training(request: AutoTrainRequest):
             import importlib
             importlib.reload(train.train)
             
-            # Pass the job object
-            train.train.train(text_content=text_data, job=job)
+            # Pass the job object and category
+            train.train.train(text_content=text_data, job=job, category=request.category)
             
             # Reload agent
             global agent
-            agent = InferenceEngine(model_path=f"sail_{job.id}.pt")
-            print("Training Complete & Agent Reloaded")
+            agent = InferenceEngine(model_path="sail.pt")
+            print("Training Complete & Agent Reloaded (sail.pt)")
         except Exception as e:
             print(f"Auto Training Failed: {e}")
             job.status = "failed"
@@ -154,6 +158,60 @@ async def trigger_auto_training(request: AutoTrainRequest):
     thread.start()
 
     return {"status": "success", "message": "Automatic training started.", "job_id": job.id}
+
+@app.post("/api/train/instruction")
+def trigger_instruction_training(request: AutoTrainRequest):
+    """Generates Q&A pairs and trains the model on them."""
+    manager = JobManager()
+    job = manager.create_job("instruction", f"Category: {request.category}")
+    
+    def run_instruction_train():
+        try:
+            from agent.data_collector import DataCollector
+            import json
+            
+            collector = DataCollector()
+            job.message = f"Generating {request.category} instructions..."
+            print(f"Generating instructions for {request.category}...")
+            
+            instructions = collector.collect_instructions(request.category)
+            
+            if not instructions:
+                job.status = "failed"
+                job.error = "No instructions generated"
+                return
+
+            # Save to JSON
+            dataset_path = "instructions.json"
+            with open(dataset_path, 'w', encoding='utf-8') as f:
+                json.dump(instructions, f, indent=2)
+                
+            print(f"Saved {len(instructions)} instructions to {dataset_path}")
+            
+            print("Starting instruction training...")
+            import train.train
+            import importlib
+            importlib.reload(train.train)
+            
+            # Train using the JSON file
+            train.train.train(dataset_path=dataset_path, job=job, category=request.category)
+            
+            # Reload agent
+            global agent
+            agent = InferenceEngine(model_path="sail.pt")
+            print("Instruction Training Complete & Agent Reloaded")
+            
+        except Exception as e:
+            print(f"Instruction Training Failed: {e}")
+            job.status = "failed"
+            job.error = str(e)
+            job.message = f"Failed: {e}"
+
+    thread = threading.Thread(target=run_instruction_train)
+    job.thread = thread
+    thread.start()
+    
+    return {"status": "started", "job_id": job.id, "message": "Instruction training started."}
 
 @app.get("/api/jobs")
 async def get_jobs():
@@ -175,6 +233,25 @@ async def control_job(job_id: str, action: str):
         return {"status": "success", "message": f"Job {action}d"}
     else:
         return {"status": "error", "message": f"Failed to {action} job"}
+
+@app.post("/api/reset")
+async def reset_brain():
+    """Deletes the model file to start fresh."""
+    global agent
+    import glob
+    try:
+        agent = None
+        if os.path.exists("sail.pt"):
+            os.remove("sail.pt")
+        
+        # Also remove any backups or checkpoints if necessary
+        for f in glob.glob("sail_*.pt"):
+            os.remove(f)
+            
+        print("Brain reset successfully.")
+        return {"status": "success", "message": "Brain reset. Please reload the page."}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 @app.get("/api/browse")
 async def browse_folder():
@@ -201,6 +278,34 @@ async def status():
         "model_exists": os.path.exists("sail.pt"),
         "active_jobs_count": len(active_jobs)
     }
+
+class GrammarCheckRequest(BaseModel):
+    text: str
+
+@app.post("/api/grammar/check")
+async def check_grammar(request: GrammarCheckRequest):
+    """
+    Check grammar using SpaCy-based Grammar Checker.
+    Returns POS tags, dependencies, entities, and grammar issues.
+    """
+    try:
+        from agent.grammar_checker import get_grammar_checker
+        checker = get_grammar_checker()
+        result = checker.analyze(request.text)
+        return {"status": "success", "analysis": result}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/grammar/quick")
+async def quick_grammar_check(request: GrammarCheckRequest):
+    """Quick grammar check returning a formatted string."""
+    try:
+        from agent.grammar_checker import get_grammar_checker
+        checker = get_grammar_checker()
+        result = checker.check_sentence(request.text)
+        return {"status": "success", "result": result}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 # Mount static files (Frontend)
 app.mount("/", StaticFiles(directory="app/static", html=True), name="static")

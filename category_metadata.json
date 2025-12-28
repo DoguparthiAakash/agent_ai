@@ -1,0 +1,60 @@
+{
+  "text": {
+    "training_count": 1,
+    "sessions": [
+      {
+        "timestamp": "2025-12-28T20:44:41.160194",
+        "details": "text_content"
+      }
+    ],
+    "vocab_size": 2849
+  },
+  "history": {
+    "training_count": 1,
+    "sessions": [
+      {
+        "timestamp": "2025-12-28T22:12:42.244094",
+        "details": "text_content"
+      }
+    ],
+    "vocab_size": 4251
+  },
+  "math": {
+    "training_count": 8,
+    "sessions": [
+      {
+        "timestamp": "2025-12-28T22:38:39.355623",
+        "details": "text_content"
+      },
+      {
+        "timestamp": "2025-12-28T22:53:29.172703",
+        "details": "text_content"
+      },
+      {
+        "timestamp": "2025-12-28T22:56:45.601928",
+        "details": "text_content"
+      },
+      {
+        "timestamp": "2025-12-28T23:02:17.146428",
+        "details": "text_content"
+      },
+      {
+        "timestamp": "2025-12-28T23:25:18.833888",
+        "details": "text_content"
+      },
+      {
+        "timestamp": "2025-12-28T23:29:10.197400",
+        "details": "text_content"
+      },
+      {
+        "timestamp": "2025-12-28T23:33:49.165016",
+        "details": "text_content"
+      },
+      {
+        "timestamp": "2025-12-28T23:35:42.593224",
+        "details": "text_content"
+      }
+    ],
+    "vocab_size": 7142
+  }
+}

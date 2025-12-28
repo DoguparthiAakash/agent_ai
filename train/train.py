@@ -11,16 +11,24 @@ import time
 import requests
 from tqdm import tqdm
 
-def train(dataset_path=None, job=None, text_content=None):
+def train(dataset_path=None, job=None, text_content=None, category="text", continue_learning=True):
+    """
+    Train the model with category tagging and continuous learning.
+    
+    Args:
+        dataset_path: Path to dataset
+        job: Job object for progress tracking
+        text_content: Direct text content
+        category: Category tag (math, history, code, etc.)
+        continue_learning: If True, load existing model and continue training
+    """
+    from model.category_manager import get_category_manager
+    
     # 1. Load Data
     text = None
     if text_content:
         text = text_content
     elif dataset_path and os.path.exists(dataset_path):
-         # If it's a file, read it. If it's a folder, assumes data_loader handled it?
-         # Actually api.py handles load_from_folder and writes to input.txt OR passes text_content
-         # But if we want to be safe, let's just stick to input.txt or text_content
-         # The api.py writes to input.txt before calling this if using folder.
          pass
 
     if not text:
@@ -42,62 +50,100 @@ def train(dataset_path=None, job=None, text_content=None):
             with open(data_path, 'r', encoding='utf-8') as f:
                 text = f.read()
 
-    # 2. Train Tokenizer (Advanced)
+    # 2. Check for existing model (Continuous Learning)
+    existing_checkpoint = None
+    if continue_learning and os.path.exists("sail.pt"):
+        print("Loading existing model for continuous learning...")
+        try:
+            existing_checkpoint = torch.load("sail.pt", map_location='cpu')
+            print(f"Loaded existing model. Continuing training on category: {category}")
+        except Exception as e:
+            print(f"Could not load existing model: {e}. Starting fresh.")
+            existing_checkpoint = None
+
+    # 3. Train Tokenizer (Advanced)
     print("Initializing Advanced Tokenizer...")
     if job: job.message = "Training Tokenizer..."
     
-    # Default to 5000, but can be adjusted
     tokenizer = AdvancedTokenizer(vocab_size=5000)
-    tokenizer.train(text) # Build vocab from dataset
     
-    # 3. Prepare Config
+    # If continuing, load existing vocabulary and merge
+    if existing_checkpoint and 'vocab' in existing_checkpoint:
+        print("Merging vocabularies...")
+        tokenizer.word_to_id = existing_checkpoint['vocab']
+        tokenizer.id_to_word = {v: k for k, v in tokenizer.word_to_id.items()}
+        tokenizer.is_trained = True
+        
+        # Train on new text to add new words
+        tokenizer.train(text)
+    else:
+        tokenizer.train(text)
+    
+    # 4. Prepare Config
     config = ModelConfig()
-    config.vocab_size = len(tokenizer.word_to_id) # Sync vocab size exactly
+    config.vocab_size = len(tokenizer.word_to_id)
     print(f"Vocab Size: {config.vocab_size}")
     
-    # Check device
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     print(f"Using device: {device}")
     config.device = device
     
-    if job: job.message = f"Device: {device}. Vocab: {config.vocab_size}"
+    if job: job.message = f"Device: {device}. Vocab: {config.vocab_size}. Category: {category}"
 
-    # 4. Initialize Model
-    device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    print(f"Using device: {device}")
-    config.device = device
-    
-    # RTX Optimization: Enable cudnn benchmark
-    if device == 'cuda':
-        torch.backends.cudnn.benchmark = True
-        print("Enabled cuDNN Benchmark for RTX Optimization")
-    
-    if job: job.message = f"Device: {device}. Vocab: {config.vocab_size}"
-
+    # 5. Initialize Model
+    # OPTIMIZATION: Initialize on CPU first to avoid OOM during weight loading
     model = GPT(config)
+    
+    # Load existing weights if continuing (ON CPU)
+    if existing_checkpoint and 'model_state_dict' in existing_checkpoint:
+        try:
+            print("Loading weights into model (CPU)...")
+            model.load_state_dict(existing_checkpoint['model_state_dict'], strict=False)
+            print("Loaded existing model weights.")
+        except Exception as e:
+            print(f"Could not load weights: {e}. Training from scratch.")
+            
+    # Free checkpoint memory
+    del existing_checkpoint
+    import gc
+    gc.collect()
+    
+    # Move to GPU
+    print(f"Moving model to {device}...")
     model.to(device)
+    if device == 'cuda':
+        torch.cuda.empty_cache()
+    
     print(f"Model parameters: {sum(p.numel() for p in model.parameters())/1e6:.2f}M")
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate)
     
-    # RTX Optimization: Mixed Precision Scaler
+    # RTX Optimization: Mixed Precision (Faster Training)
     scaler = torch.cuda.amp.GradScaler(enabled=(device == 'cuda'))
+    if device == 'cuda':
+        print("RTX Mixed Precision Training: ENABLED")
 
     # 5. Dataset & Dataloader
     print("Encoding dataset...")
     if job: job.message = "Encoding Dataset..."
     
-    train_ds = TextDataset(text, tokenizer, config)
-    if len(train_ds) == 0:
-         print("Dataset too small for block_size. Repeating text...")
-         text = text * (config.block_size // len(text) + 2)
-         train_ds = TextDataset(text, tokenizer, config)
+    # Check if data is instruction format (JSON)
+    if dataset_path and dataset_path.endswith('.json'):
+        print("Detected Instruction Dataset (JSON).")
+        from train.instruction_loader import InstructionDataset
+        train_ds = InstructionDataset(dataset_path, tokenizer, config.block_size)
+    else:
+        # Standard Text Dataset
+        train_ds = TextDataset(text, tokenizer, config)
+        if len(train_ds) == 0:
+             print("Dataset too small for block_size. Repeating text...")
+             text = text * (config.block_size // len(text) + 2)
+             train_ds = TextDataset(text, tokenizer, config)
          
-    # RTX Optimization: pin_memory=True, num_workers=0 (Windows safe)
-    train_dl = DataLoader(train_ds, batch_size=config.batch_size, shuffle=True, pin_memory=(device=='cuda'))
+    train_dl = DataLoader(train_ds, batch_size=config.batch_size, shuffle=True)
 
     # 6. Training Loop
-    max_epochs = 50 # Increased to 50 to ensure loss drops below 1.0
+    max_epochs = 50 
     print(f"Starting training for {max_epochs} epochs...")
     
     model.train()
@@ -107,16 +153,15 @@ def train(dataset_path=None, job=None, text_content=None):
     for epoch in range(max_epochs):
         pbar = tqdm(train_dl, desc=f"Epoch {epoch+1}/{max_epochs}")
         for x, y in pbar:
-            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            x, y = x.to(device), y.to(device)
             
-            # RTX Optimization: Mixed Precision Context
-            # Fixed deprecation warning: use torch.amp.autocast('cuda', ...)
+            # RTX: Mixed Precision Forward Pass
             with torch.amp.autocast('cuda', enabled=(device == 'cuda')):
                 logits, loss = model(x, y)
             
             optimizer.zero_grad(set_to_none=True)
             
-            # RTX Optimization: Scaled Backward & Step
+            # RTX: Scaled Backward Pass
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -136,20 +181,31 @@ def train(dataset_path=None, job=None, text_content=None):
     print("Training Complete.")
     if job: job.message = "Saving Model..."
     
-    # 7. Save Portable Checkpoint
+    # 7. Save Portable Checkpoint with Category Metadata
     checkpoint = {
         'model_state_dict': model.state_dict(),
         'config': config,
         'vocab': tokenizer.word_to_id,
-        'vocab_size': config.vocab_size
+        'vocab_size': config.vocab_size,
+        'category': category,
+        'timestamp': time.time()
     }
-    # Save with specific ID if job provided, else sail.pt
-    save_path = f"sail_{job.id}.pt" if job else "sail.pt"
-    # Also save as sail.pt as default if custom
-    torch.save(checkpoint, save_path)
-    if job: torch.save(checkpoint, "sail.pt") # Update default too
     
-    print(f"Saved '{save_path}' (Includes Config + Vocab + Weights)")
+    # Always save to sail.pt for continuous learning
+    torch.save(checkpoint, "sail.pt")
+    print(f"Saved 'sail.pt' (Category: {category}, Vocab: {config.vocab_size})")
+    
+    # Also save job-specific backup if job exists
+    if job:
+        backup_path = f"sail_{job.id}.pt"
+        torch.save(checkpoint, backup_path)
+        print(f"Backup saved to '{backup_path}'")
+    
+    # Record category training
+    cat_manager = get_category_manager()
+    details = dataset_path or "text_content"
+    cat_manager.add_training(category, details, config.vocab_size)
+    print(f"Category '{category}' training recorded.")
 
 if __name__ == '__main__':
     train()
