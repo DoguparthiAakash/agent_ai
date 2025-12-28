@@ -67,231 +67,160 @@
                 <h4>Auto Train (Internet)</h4>
                 <p>Enter a Topic (Wikipedia) OR a URL:</p>
                 <input type="text" id="auto-topic" placeholder="Topic (e.g. Artificial Intelligence)">
-                <!DOCTYPE html>
-                <html lang="en">
+                <div style="text-align: center; margin: 5px;">- OR -</div>
+                <input type="text" id="auto-url" placeholder="URL (e.g. https://example.com/article)">
+                <button class="train-btn" onclick="startAutoTraining()"
+                    style="background: #ff00cc; margin-top: 10px;">Start Auto Training</button>
+            </div>
 
-                <head>
-                    <meta charset="UTF-8">
-                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                    <title>Sail AI</title>
-                    <link rel="stylesheet" href="style.css">
-                </head>
+            <div id="train-status" class="status-text"></div>
 
-                <body>
-                    <div class="app-container">
-                        <!-- Sidebar -->
-                        <div class="sidebar">
-                            <div class="logo">Sail</div>
-                            <nav class="nav-menu">
-                                <button class="nav-item active" onclick="setMode('text')">TXT Agent</button>
-                                <button class="nav-item" onclick="setMode('code')">Code Gen</button>
-                                <button class="nav-item" onclick="setMode('video')">Video Creator</button>
-                                <button class="nav-item" onclick="setMode('image')">Image Editor</button>
-                            </nav>
-                            <div class="sidebar-footer">
-                                <button class="settings-btn" onclick="openSettings()">Train Model</button>
-                            </div>
-                        </div>
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #444;">
 
-                        <!-- Main Chat Area -->
-                        <div class="main-content">
-                            <header class="chat-header">
-                                <h2 id="current-mode">Text Agent</h2>
-                                <div class="status-indicator" id="sys-status">Ready</div>
-                            </header>
+            <h4>Active Jobs</h4>
+            <div id="jobs-list" style="max-height: 200px; overflow-y: auto;">
+                <!-- Jobs will be rendered here -->
+                <div style="color: #666; font-style: italic;">No active jobs.</div>
+            </div>
+        </div>
+    </div>
 
-                            <div class="chat-history" id="chat-history">
-                                <div class="message system">
-                                    Welcome. I am Sail, your local AI Agent. Select a mode or start typing.
-                                </div>
-                            </div>
+    <script>
+        let currentMode = 'text';
 
-                            <div class="input-area">
-                                <input type="text" id="user-input" placeholder="Type a message..."
-                                    onkeypress="handleEnter(event)">
-                                <button class="send-btn" onclick="sendMessage()">Send</button>
-                            </div>
-                        </div>
-                    </div>
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('current-mode').textContent = mode.toUpperCase() + (mode === 'text' ? ' Agent' : '');
+        }
 
-                    <!-- Settings Modal -->
-                    <div id="settings-modal" class="modal">
-                        <div class="modal-content">
-                            <span class="close" onclick="closeSettings()">&times;</span>
-                            <h3>Train Model</h3>
+        function handleEnter(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
 
-                            <div class="train-section">
-                                <h4>Custom Dataset</h4>
-                                <p>Enter absolute path to your data folder:</p>
-                                <div style="display: flex; gap: 10px;">
-                                    <input type="text" id="data-path" placeholder="/home/user/my_data"
-                                        style="flex-grow: 1;">
-                                    <button class="browse-btn" onclick="browseFolder()"
-                                        style="background: #444; width: auto; padding: 0 15px; cursor: pointer; color: white; border: none; border-radius: 4px;">Browse</button>
-                                </div>
-                                <button class="train-btn" onclick="startTraining()">Start Training</button>
-                            </div>
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const history = document.getElementById('chat-history');
+            const msg = input.value.trim();
+            if (!msg) return;
 
-                            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #444;">
+            // User Msg
+            history.innerHTML += `<div class="message user">${msg}</div>`;
+            input.value = '';
+            history.scrollTop = history.scrollHeight;
 
-                            <div class="train-section">
-                                <h4>Auto Train (Internet)</h4>
-                                <p>Enter a Topic (Wikipedia) OR a URL:</p>
-                                <input type="text" id="auto-topic" placeholder="Topic (e.g. Artificial Intelligence)">
-                                <div style="text-align: center; margin: 5px;">- OR -</div>
-                                <input type="text" id="auto-url" placeholder="URL (e.g. https://example.com/article)">
-                                <button class="train-btn" onclick="startAutoTraining()"
-                                    style="background: #ff00cc; margin-top: 10px;">Start Auto Training</button>
-                            </div>
+            // Loading
+            const loadingId = 'loading-' + Date.now();
+            history.innerHTML += `<div class="message agent" id="${loadingId}">Typing...</div>`;
+            history.scrollTop = history.scrollHeight;
 
-                            <div id="train-status" class="status-text"></div>
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg, mode: currentMode })
+                });
+                const data = await res.json();
+                document.getElementById(loadingId).innerText = data.response;
+            } catch (e) {
+                document.getElementById(loadingId).innerText = "Error: " + e.message;
+            }
+        }
 
-                            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #444;">
+        // Settings / Training
+        const modal = document.getElementById('settings-modal');
+        function openSettings() { modal.style.display = 'block'; updateJobs(); }
+        function closeSettings() { modal.style.display = 'none'; }
 
-                            <h4>Active Jobs</h4>
-                            <div id="jobs-list" style="max-height: 200px; overflow-y: auto;">
-                                <!-- Jobs will be rendered here -->
-                                <div style="color: #666; font-style: italic;">No active jobs.</div>
-                            </div>
-                        </div>
-                    </div>
+        async function browseFolder() {
+            const statusDiv = document.getElementById('train-status');
+            statusDiv.innerText = "Opening folder picker...";
+            try {
+                const res = await fetch('/api/browse');
+                const data = await res.json();
+                if (data.path) {
+                    document.getElementById('data-path').value = data.path;
+                    statusDiv.innerText = "Folder selected.";
+                } else {
+                    statusDiv.innerText = "Selection cancelled.";
+                }
+            } catch (e) {
+                statusDiv.innerText = "Error opening picker: " + e.message;
+            }
+        }
 
-                    <script>
-                        let currentMode = 'text';
+        async function startTraining() {
+            const path = document.getElementById('data-path').value;
+            const statusDiv = document.getElementById('train-status');
+            statusDiv.innerText = "Requesting training...";
 
-                        function setMode(mode) {
-                            currentMode = mode;
-                            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-                            event.target.classList.add('active');
-                            document.getElementById('current-mode').textContent = mode.toUpperCase() + (mode === 'text' ? ' Agent' : '');
-                        }
+            const res = await fetch('/api/train', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data_path: path })
+            });
+            const data = await res.json();
+            statusDiv.innerText = data.message;
+            updateJobs();
+        }
 
-                        function handleEnter(e) {
-                            if (e.key === 'Enter') sendMessage();
-                        }
+        async function startAutoTraining() {
+            const topic = document.getElementById('auto-topic').value;
+            const url = document.getElementById('auto-url').value;
+            const statusDiv = document.getElementById('train-status');
 
-                        async function sendMessage() {
-                            const input = document.getElementById('user-input');
-                            const history = document.getElementById('chat-history');
-                            const msg = input.value.trim();
-                            if (!msg) return;
+            if (!topic && !url) {
+                statusDiv.innerText = "Please enter a topic or URL.";
+                return;
+            }
 
-                            // User Msg
-                            history.innerHTML += `<div class="message user">${msg}</div>`;
-                            input.value = '';
-                            history.scrollTop = history.scrollHeight;
+            statusDiv.innerText = "Requesting auto training...";
 
-                            // Loading
-                            const loadingId = 'loading-' + Date.now();
-                            history.innerHTML += `<div class="message agent" id="${loadingId}">Typing...</div>`;
-                            history.scrollTop = history.scrollHeight;
+            const res = await fetch('/api/train/auto', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic: topic, url: url })
+            });
+            const data = await res.json();
+            statusDiv.innerText = data.message;
+            updateJobs();
+        }
 
-                            try {
-                                const res = await fetch('/api/chat', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ message: msg, mode: currentMode })
-                                });
-                                const data = await res.json();
-                                document.getElementById(loadingId).innerText = data.response;
-                            } catch (e) {
-                                document.getElementById(loadingId).innerText = "Error: " + e.message;
-                            }
-                        }
+        async function controlJob(id, action) {
+            await fetch(`/api/jobs/${id}/${action}`, { method: 'POST' });
+            updateJobs();
+        }
 
-                        // Settings / Training
-                        const modal = document.getElementById('settings-modal');
-                        function openSettings() { modal.style.display = 'block'; updateJobs(); }
-                        function closeSettings() { modal.style.display = 'none'; }
+        async function updateJobs() {
+            if (modal.style.display === 'none') return;
 
-                        async function browseFolder() {
-                            const statusDiv = document.getElementById('train-status');
-                            statusDiv.innerText = "Opening folder picker...";
-                            try {
-                                const res = await fetch('/api/browse');
-                                const data = await res.json();
-                                if (data.path) {
-                                    document.getElementById('data-path').value = data.path;
-                                    statusDiv.innerText = "Folder selected.";
-                                } else {
-                                    statusDiv.innerText = "Selection cancelled.";
-                                }
-                            } catch (e) {
-                                statusDiv.innerText = "Error opening picker: " + e.message;
-                            }
-                        }
+            const res = await fetch('/api/jobs');
+            const data = await res.json();
+            const list = document.getElementById('jobs-list');
 
-                        async function startTraining() {
-                            const path = document.getElementById('data-path').value;
-                            const statusDiv = document.getElementById('train-status');
-                            statusDiv.innerText = "Requesting training...";
+            if (data.jobs.length === 0) {
+                list.innerHTML = '<div style="color: #666; font-style: italic;">No active jobs.</div>';
+                return;
+            }
 
-                            const res = await fetch('/api/train', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ data_path: path })
-                            });
-                            const data = await res.json();
-                            statusDiv.innerText = data.message;
-                            updateJobs();
-                        }
+            let html = '';
+            data.jobs.forEach(job => {
+                const isRunning = job.status === 'running';
+                const isPaused = job.status === 'paused';
+                const isTerminated = job.status === 'stopped' || job.status === 'failed' || job.status === 'completed';
 
-                        async function startAutoTraining() {
-                            const topic = document.getElementById('auto-topic').value;
-                            const url = document.getElementById('auto-url').value;
-                            const statusDiv = document.getElementById('train-status');
+                let controls = '';
+                if (!isTerminated) {
+                    if (isRunning) {
+                        controls += `<button onclick="controlJob('${job.id}', 'pause')" style="background: #ffcc00; color: black; padding: 2px 5px; margin-right: 5px;">Pause</button>`;
+                    } else if (isPaused) {
+                        controls += `<button onclick="controlJob('${job.id}', 'resume')" style="background: #00ffcc; color: black; padding: 2px 5px; margin-right: 5px;">Resume</button>`;
+                    }
+                    controls += `<button onclick="controlJob('${job.id}', 'terminate')" style="background: #ff4444; color: white; padding: 2px 5px;">Stop</button>`;
+                }
 
-                            if (!topic && !url) {
-                                statusDiv.innerText = "Please enter a topic or URL.";
-                                return;
-                            }
-
-                            statusDiv.innerText = "Requesting auto training...";
-
-                            const res = await fetch('/api/train/auto', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ topic: topic, url: url })
-                            });
-                            const data = await res.json();
-                            statusDiv.innerText = data.message;
-                            updateJobs();
-                        }
-
-                        async function controlJob(id, action) {
-                            await fetch(`/api/jobs/${id}/${action}`, { method: 'POST' });
-                            updateJobs();
-                        }
-
-                        async function updateJobs() {
-                            if (modal.style.display === 'none') return;
-
-                            const res = await fetch('/api/jobs');
-                            const data = await res.json();
-                            const list = document.getElementById('jobs-list');
-
-                            if (data.jobs.length === 0) {
-                                list.innerHTML = '<div style="color: #666; font-style: italic;">No active jobs.</div>';
-                                return;
-                            }
-
-                            let html = '';
-                            data.jobs.forEach(job => {
-                                const isRunning = job.status === 'running';
-                                const isPaused = job.status === 'paused';
-                                const isTerminated = job.status === 'stopped' || job.status === 'failed' || job.status === 'completed';
-
-                                let controls = '';
-                                if (!isTerminated) {
-                                    if (isRunning) {
-                                        controls += `<button onclick="controlJob('${job.id}', 'pause')" style="background: #ffcc00; color: black; padding: 2px 5px; margin-right: 5px;">Pause</button>`;
-                                    } else if (isPaused) {
-                                        controls += `<button onclick="controlJob('${job.id}', 'resume')" style="background: #00ffcc; color: black; padding: 2px 5px; margin-right: 5px;">Resume</button>`;
-                                    }
-                                    controls += `<button onclick="controlJob('${job.id}', 'terminate')" style="background: #ff4444; color: white; padding: 2px 5px;">Stop</button>`;
-                                }
-
-                                html += `
+                html += `
                 <div style="background: #222; padding: 10px; margin-bottom: 5px; border-radius: 4px; border: 1px solid #444;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-weight: bold; color: #fff;">${job.type.toUpperCase()}: ${job.details.substring(0, 20)}...</span>
@@ -304,27 +233,27 @@
                     </div>
                 </div>
                 `;
-                            });
-                            list.innerHTML = html;
-                        }
+            });
+            list.innerHTML = html;
+        }
 
-                        async function checkStatus() {
-                            // Deprecated global status check, now we rely on updateJobs
-                            // But we keep it for system status indicator
-                            const res = await fetch('/api/status');
-                            const data = await res.json();
-                            const ind = document.getElementById('sys-status');
+        async function checkStatus() {
+            // Deprecated global status check, now we rely on updateJobs
+            // But we keep it for system status indicator
+            const res = await fetch('/api/status');
+            const data = await res.json();
+            const ind = document.getElementById('sys-status');
 
-                            // We can just check if any job is running
-                            // For now, let's just say "Ready" if API is up
-                            ind.innerText = "Ready";
-                            ind.style.color = "#00ffcc";
+            // We can just check if any job is running
+            // For now, let's just say "Ready" if API is up
+            ind.innerText = "Ready";
+            ind.style.color = "#00ffcc";
 
-                            updateJobs();
-                        }
+            updateJobs();
+        }
 
-                        setInterval(checkStatus, 2000);
-                    </script>
-                </body>
+        setInterval(checkStatus, 2000);
+    </script>
+</body>
 
-                </html>
+</html>

@@ -62,12 +62,26 @@ def train(dataset_path=None, job=None, text_content=None):
     
     if job: job.message = f"Device: {device}. Vocab: {config.vocab_size}"
 
-    # 4. Model
+    # 4. Initialize Model
+    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    print(f"Using device: {device}")
+    config.device = device
+    
+    # RTX Optimization: Enable cudnn benchmark
+    if device == 'cuda':
+        torch.backends.cudnn.benchmark = True
+        print("Enabled cuDNN Benchmark for RTX Optimization")
+    
+    if job: job.message = f"Device: {device}. Vocab: {config.vocab_size}"
+
     model = GPT(config)
     model.to(device)
     print(f"Model parameters: {sum(p.numel() for p in model.parameters())/1e6:.2f}M")
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate)
+    
+    # RTX Optimization: Mixed Precision Scaler
+    scaler = torch.cuda.amp.GradScaler(enabled=(device == 'cuda'))
 
     # 5. Dataset & Dataloader
     print("Encoding dataset...")
@@ -79,10 +93,11 @@ def train(dataset_path=None, job=None, text_content=None):
          text = text * (config.block_size // len(text) + 2)
          train_ds = TextDataset(text, tokenizer, config)
          
-    train_dl = DataLoader(train_ds, batch_size=config.batch_size, shuffle=True)
+    # RTX Optimization: pin_memory=True, num_workers=0 (Windows safe)
+    train_dl = DataLoader(train_ds, batch_size=config.batch_size, shuffle=True, pin_memory=(device=='cuda'))
 
     # 6. Training Loop
-    max_epochs = 5
+    max_epochs = 50 # Increased to 50 to ensure loss drops below 1.0
     print(f"Starting training for {max_epochs} epochs...")
     
     model.train()
@@ -92,13 +107,19 @@ def train(dataset_path=None, job=None, text_content=None):
     for epoch in range(max_epochs):
         pbar = tqdm(train_dl, desc=f"Epoch {epoch+1}/{max_epochs}")
         for x, y in pbar:
-            x, y = x.to(device), y.to(device)
+            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
             
-            logits, loss = model(x, y)
+            # RTX Optimization: Mixed Precision Context
+            # Fixed deprecation warning: use torch.amp.autocast('cuda', ...)
+            with torch.amp.autocast('cuda', enabled=(device == 'cuda')):
+                logits, loss = model(x, y)
             
             optimizer.zero_grad(set_to_none=True)
-            loss.backward()
-            optimizer.step()
+            
+            # RTX Optimization: Scaled Backward & Step
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
             
             pbar.set_description(f"Loss: {loss.item():.4f}")
             
