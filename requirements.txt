@@ -2,3 +2,9 @@ torch>=2.0.0
 numpy
 tqdm
 requests
+fastapi
+uvicorn
+python-multipart
+pypdf
+nltk
+networkx

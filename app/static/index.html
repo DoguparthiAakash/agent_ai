@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sail AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="logo">Sail</div>
+            <nav class="nav-menu">
+                <button class="nav-item active" onclick="setMode('text')">TXT Agent</button>
+                <button class="nav-item" onclick="setMode('code')">Code Gen</button>
+                <button class="nav-item" onclick="setMode('video')">Video Creator</button>
+                <button class="nav-item" onclick="setMode('image')">Image Editor</button>
+            </nav>
+            <div class="sidebar-footer">
+                <button class="settings-btn" onclick="openSettings()">Train Model</button>
+            </div>
+        </div>
+
+        <!-- Main Chat Area -->
+        <div class="main-content">
+            <header class="chat-header">
+                <h2 id="current-mode">Text Agent</h2>
+                <div class="status-indicator" id="sys-status">Ready</div>
+            </header>
+
+            <div class="chat-history" id="chat-history">
+                <div class="message system">
+                    Welcome. I am Sail, your local AI Agent. Select a mode or start typing.
+                </div>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="user-input" placeholder="Type a message..." onkeypress="handleEnter(event)">
+                <button class="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeSettings()">&times;</span>
+            <h3>Train Model</h3>
+            <p>Enter absolute path to your data folder:</p>
+            <input type="text" id="data-path" placeholder="/home/user/my_data">
+            <button class="train-btn" onclick="startTraining()">Start Training</button>
+            <div id="train-status" class="status-text"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'text';
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('current-mode').textContent = mode.toUpperCase() + (mode === 'text' ? ' Agent' : '');
+        }
+
+        function handleEnter(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const history = document.getElementById('chat-history');
+            const msg = input.value.trim();
+            if (!msg) return;
+
+            // User Msg
+            history.innerHTML += `<div class="message user">${msg}</div>`;
+            input.value = '';
+            history.scrollTop = history.scrollHeight;
+
+            // Loading
+            const loadingId = 'loading-' + Date.now();
+            history.innerHTML += `<div class="message agent" id="${loadingId}">Typing...</div>`;
+            history.scrollTop = history.scrollHeight;
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg, mode: currentMode })
+                });
+                const data = await res.json();
+                document.getElementById(loadingId).innerText = data.response;
+            } catch (e) {
+                document.getElementById(loadingId).innerText = "Error: " + e.message;
+            }
+        }
+
+        // Settings / Training
+        const modal = document.getElementById('settings-modal');
+        function openSettings() { modal.style.display = 'block'; checkStatus(); }
+        function closeSettings() { modal.style.display = 'none'; }
+
+        async function startTraining() {
+            const path = document.getElementById('data-path').value;
+            const statusDiv = document.getElementById('train-status');
+            statusDiv.innerText = "Requesting training...";
+
+            const res = await fetch('/api/train', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data_path: path })
+            });
+            const data = await res.json();
+            statusDiv.innerText = data.message;
+            if (data.status === 'success') checkStatus();
+        }
+
+        async function checkStatus() {
+            const res = await fetch('/api/status');
+            const data = await res.json();
+            const ind = document.getElementById('sys-status');
+            if (data.is_training) {
+                ind.innerText = "Training...";
+                ind.style.color = "#ffcc00";
+            } else {
+                ind.innerText = "Ready";
+                ind.style.color = "#00ffcc";
+            }
+        }
+
+        setInterval(checkStatus, 5000);
+    </script>
+</body>
+
+</html>

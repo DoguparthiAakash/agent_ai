@@ -2,7 +2,7 @@ from agent.inference import InferenceEngine
 import os
 
 def main():
-    if not os.path.exists('model.pt'):
+    if not os.path.exists('sail.pt'):
         print("Model not found! please run 'python -m train.train' first.")
         return
 

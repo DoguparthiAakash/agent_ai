@@ -2,12 +2,12 @@ from dataclasses import dataclass
 
 @dataclass
 class ModelConfig:
-    vocab_size: int = 65  # Default for char-level
+    vocab_size: int = 5004  # 5000 Words + 4 Specials
     batch_size: int = 32
-    block_size: int = 64  # Reduced context for CPU
-    n_embd: int = 128     # Reduced embedding for CPU
-    n_head: int = 4       # Reduced heads
-    n_layer: int = 4      # Reduced layers
-    dropout: float = 0.2
-    learning_rate: float = 1e-3 # Slightly higher LR for smaller model
-    device: str = 'cpu'   # Default to CPU explicitly for safety, though code checks availability
+    block_size: int = 128   # Words carry more info, so 128 words is a lot of context
+    n_embd: int = 256       # Increased embedding for word nuances
+    n_head: int = 8
+    n_layer: int = 6
+    dropout: float = 0.1
+    learning_rate: float = 3e-4 # Lower LR for larger embeddings
+    device: str = 'cpu'
