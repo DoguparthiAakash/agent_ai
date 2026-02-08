@@ -11,7 +11,7 @@ import time
 import requests
 from tqdm import tqdm
 
-def train(dataset_path=None, job=None, text_content=None, category="text", continue_learning=True):
+def train(dataset_path=None, job=None, text_content=None, category="text", continue_learning=True, noise_level=0.0):
     """
     Train the model with category tagging and continuous learning.
     
@@ -144,8 +144,11 @@ def train(dataset_path=None, job=None, text_content=None, category="text", conti
 
     # 6. Training Loop
     max_epochs = 50 
-    print(f"Starting training for {max_epochs} epochs...")
+    print(f"Starting training for {max_epochs} epochs with Noise Level: {noise_level}...")
     
+    # Scheduler
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_epochs)
+
     model.train()
     step = 0
     total_steps = len(train_dl) * max_epochs
@@ -157,12 +160,17 @@ def train(dataset_path=None, job=None, text_content=None, category="text", conti
             
             # RTX: Mixed Precision Forward Pass
             with torch.amp.autocast('cuda', enabled=(device == 'cuda')):
-                logits, loss = model(x, y)
+                logits, loss = model(x, y, noise_level=noise_level)
             
             optimizer.zero_grad(set_to_none=True)
             
             # RTX: Scaled Backward Pass
             scaler.scale(loss).backward()
+            
+            # Gradient Clipping
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            
             scaler.step(optimizer)
             scaler.update()
             
@@ -175,6 +183,10 @@ def train(dataset_path=None, job=None, text_content=None, category="text", conti
             step += 1
             if step > 500: # Limit for demo speed
                 break
+        
+        # Step scheduler per epoch
+        scheduler.step()
+        
         if step > 500:
             break
 

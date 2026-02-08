@@ -53,7 +53,7 @@ class InferenceEngine:
             print(f"Error loading model: {e}")
             self.model = None
 
-    def generate(self, prompt, max_new_tokens=200, temperature=0.8):
+    def generate(self, prompt, max_new_tokens=200, temperature=0.8, top_k=40, top_p=0.9):
         if not self.model:
             return "Model not loaded."
             
@@ -63,7 +63,7 @@ class InferenceEngine:
         
         # Generate
         with torch.no_grad():
-            out_idx = self.model.generate(idx, max_new_tokens)
+            out_idx = self.model.generate(idx, max_new_tokens, temperature=temperature, top_k=top_k, top_p=top_p)
         
         # Decode
         result = out_idx[0].tolist()

@@ -114,11 +114,23 @@
                     style="display: none; width: 100%; padding: 8px; margin-bottom: 10px; background: #333; color: white; border: 1px solid #555; border-radius: 4px;">
 
                 <p>Enter absolute path to your data folder:</p>
-                <div style="display: flex; gap: 10px;">
+                <div style="display: flex; gap: 10px; margin-bottom: 10px;">
                     <input type="text" id="data-path" placeholder="/home/user/my_data" style="flex-grow: 1;">
                     <button class="browse-btn" onclick="browseFolder()"
                         style="background: #444; width: auto; padding: 0 15px; cursor: pointer; color: white; border: none; border-radius: 4px;">Browse</button>
                 </div>
+
+                <p>- OR - Enter Manual Text found in Instruction:</p>
+                <textarea id="manual-text" placeholder="Paste text here to train..."
+                    style="width: 100%; height: 100px; background: #222; color: white; border: 1px solid #444; border-radius: 4px; margin-bottom: 10px;"></textarea>
+
+                <p>Noise Level (0.0 - 1.0):</p>
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                    <input type="range" id="noise-level" min="0" max="1" step="0.05" value="0.0"
+                        oninput="document.getElementById('noise-val').innerText = this.value" style="flex-grow: 1;">
+                    <span id="noise-val" style="color: #00ffcc;">0.0</span>
+                </div>
+
                 <button class="train-btn" onclick="startTraining()">Start Training</button>
             </div>
 
@@ -154,6 +166,8 @@
             <div class="train-section">
                 <button class="train-btn" onclick="startInstructionTraining()"
                     style="background: #00ccff; margin-top: 10px;">Train Instructions (Smart Mode)</button>
+                <button class="train-btn" onclick="startWordNetTraining()"
+                    style="background: #aaff00; color: black; margin-top: 10px;">Train Grammar (WordNet)</button>
             </div>
 
             <hr style="margin: 20px 0; border: 0; border-top: 1px solid #444;">
@@ -201,32 +215,52 @@
             }
         }
 
+        const CHAT_API = 'http://localhost:8001';
+        const TRAIN_API = 'http://localhost:8002';
+
         async function browseFolder() {
-            const res = await fetch('/api/browse');
-            const data = await res.json();
-            if (data.path) {
-                document.getElementById('data-path').value = data.path;
+            try {
+                const res = await fetch(`${TRAIN_API}/api/browse`);
+                const data = await res.json();
+                if (data.path) {
+                    document.getElementById('data-path').value = data.path;
+                }
+            } catch (e) {
+                console.error("Browse failed", e);
+                alert("Training server might be offline.");
             }
         }
 
         async function startTraining() {
             const path = document.getElementById('data-path').value;
+            const manualText = document.getElementById('manual-text').value;
+            const noiseLevel = parseFloat(document.getElementById('noise-level').value);
+
             let category = document.getElementById('custom-category').value;
             if (category === 'custom_new') {
                 category = document.getElementById('custom-cat-input').value;
             }
 
-            if (!path) return alert("Please select a folder.");
+            if (!path && !manualText) return alert("Please select a folder OR enter manual text.");
 
-            const res = await fetch('/api/train', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ data_path: path, category: category })
-            });
-            const data = await res.json();
-            alert(data.message);
-            closeSettings();
-            updateJobs();
+            try {
+                const res = await fetch(`${TRAIN_API}/api/train`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        data_path: path,
+                        manual_text: manualText,
+                        category: category,
+                        noise_level: noiseLevel
+                    })
+                });
+                const data = await res.json();
+                alert(data.message);
+                closeSettings();
+                updateJobs();
+            } catch (e) {
+                alert("Training server error: " + e);
+            }
         }
 
         async function startAutoTraining() {
@@ -239,19 +273,23 @@
 
             if (!topic && !url) return alert("Please enter a topic or URL.");
 
-            const res = await fetch('/api/train/auto', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic: topic, url: url, category: category })
-            });
-            const data = await res.json();
-            alert(data.message);
-            closeSettings();
-            updateJobs();
+            try {
+                const res = await fetch(`${TRAIN_API}/api/train/auto`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ topic: topic, url: url, category: category })
+                });
+                const data = await res.json();
+                alert(data.message);
+                closeSettings();
+                updateJobs();
+            } catch (e) {
+                alert("Auto training failed: " + e);
+            }
         }
 
         async function startInstructionTraining() {
-            let category = document.getElementById('auto-category').value; // Reuse auto category selector for now
+            let category = document.getElementById('auto-category').value;
             if (category === 'custom_new') {
                 category = document.getElementById('auto-cat-input').value;
             }
@@ -261,24 +299,50 @@
 
             if (!confirm(`Generate and train on ${category} instructions?`)) return;
 
-            const res = await fetch('/api/train/instruction', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ category: category })
-            });
-            const data = await res.json();
-            alert(data.message);
-            closeSettings();
-            updateJobs();
+            try {
+                const res = await fetch(`${TRAIN_API}/api/train/instruction`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ category: category })
+                });
+                const data = await res.json();
+                alert(data.message);
+                closeSettings();
+                updateJobs();
+            } catch (e) {
+                alert("Instruction training failed: " + e);
+            }
+        }
+
+        async function startWordNetTraining() {
+            if (!confirm("Generate and train on WordNet grammar definitions? This may take a moment to generate.")) return;
+
+            try {
+                const res = await fetch(`${TRAIN_API}/api/train/wordnet`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                alert(data.message);
+                closeSettings();
+                updateJobs();
+            } catch (e) {
+                alert("WordNet training failed: " + e);
+            }
         }
 
         async function resetBrain() {
             if (!confirm("Are you sure? This will DELETE the current model and start fresh. This cannot be undone.")) return;
 
-            const res = await fetch('/api/reset', { method: 'POST' });
-            const data = await res.json();
-            alert(data.message);
-            location.reload();
+            try {
+                const res = await fetch(`${TRAIN_API}/api/reset`, { method: 'POST' });
+                const data = await res.json();
+                alert(data.message);
+                location.reload();
+            } catch (e) {
+                alert("Reset failed: " + e);
+            }
         }
 
         async function sendMessage() {
@@ -299,7 +363,7 @@
             history.scrollTop = history.scrollHeight;
 
             try {
-                const res = await fetch('/api/chat', {
+                const res = await fetch(`${CHAT_API}/api/chat`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ message: message, mode: currentMode })
@@ -349,18 +413,23 @@
         }
 
         async function controlJob(jobId, action) {
-            const res = await fetch(`/api/jobs/${jobId}/${action}`, { method: 'POST' });
-            const data = await res.json();
-            // alert(data.message); // Optional: alert user
-            updateJobs();
+            try {
+                const res = await fetch(`${TRAIN_API}/api/jobs/${jobId}/${action}`, { method: 'POST' });
+                const data = await res.json();
+                updateJobs();
+            } catch (e) {
+                console.error("Control job failed", e);
+            }
         }
 
         async function updateJobs() {
             try {
-                const res = await fetch('/api/jobs');
-                if (!res.ok) return; // Endpoint might not exist yet
+                const res = await fetch(`${TRAIN_API}/api/jobs`);
+                if (!res.ok) return;
                 const data = await res.json();
-                const list = document.querySelector('.train-section'); // Hack: append to train section or create new area
+
+                // ... (Existing visualization logic usually resides here, but assuming it's safe to redraw) ...
+                const list = document.querySelector('.train-section');
 
                 // Create or get job list container
                 let jobContainer = document.getElementById('job-dashboard');
@@ -420,16 +489,18 @@
 
         async function checkStatus() {
             try {
-                const res = await fetch('/api/status');
-                const data = await res.json();
+                // Check Training Server for status
+                const resTrain = await fetch(`${TRAIN_API}/api/status`);
+                const data = await resTrain.json();
+
                 const ind = document.getElementById('sys-status');
                 ind.innerText = "Ready";
                 ind.style.color = "#00ffcc";
                 updateJobs();
             } catch (e) {
                 const ind = document.getElementById('sys-status');
-                ind.innerText = "Offline";
-                ind.style.color = "red";
+                ind.innerText = "Training Server Offline";
+                ind.style.color = "orange";
             }
         }
 

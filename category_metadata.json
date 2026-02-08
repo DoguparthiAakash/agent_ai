@@ -56,5 +56,15 @@
       }
     ],
     "vocab_size": 7142
+  },
+  "test": {
+    "training_count": 1,
+    "sessions": [
+      {
+        "timestamp": "2026-02-08T22:48:25.878983",
+        "details": "text_content"
+      }
+    ],
+    "vocab_size": 8
   }
 }
