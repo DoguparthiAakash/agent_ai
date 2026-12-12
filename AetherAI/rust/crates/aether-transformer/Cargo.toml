@@ -1,0 +1,13 @@
+[package]
+name = "aether-transformer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Transformer forward pass and weight loading for Aether models"
+
+[dependencies]
+aether-tensor = { path = "../aether-tensor" }
+aether-tokenizer = { path = "../aether-tokenizer" }
+serde.workspace = true
+serde_json.workspace = true
+rayon.workspace = true

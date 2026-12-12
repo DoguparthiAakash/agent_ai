@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.5,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "aether-native"
+version = "0.1.0"
+description = "Native Rust extensions for Aether AI"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.maturin]
+module-name = "aether_native"
+features = ["pyo3/extension-module"]

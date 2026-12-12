@@ -1,0 +1,12 @@
+[package]
+name = "aether-quantization"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Weight-only INT8/INT4 quantization with error analysis"
+
+[dependencies]
+aether-tensor = { path = "../aether-tensor" }
+aether-transformer = { path = "../aether-transformer" }
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "aether-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Local HTTP API server for Aether models"
+
+[[bin]]
+name = "aether-server"
+path = "src/main.rs"
+
+[dependencies]
+aether-inference = { path = "../crates/aether-inference" }
+aether-tensor = { path = "../crates/aether-tensor" }
+aether-transformer = { path = "../crates/aether-transformer" }
+aether-tokenizer = { path = "../crates/aether-tokenizer" }
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "signal", "net"] }
+tokio-stream = "0.1"
+futures-util = "0.3"
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true

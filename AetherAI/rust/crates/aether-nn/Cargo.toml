@@ -1,0 +1,10 @@
+[package]
+name = "aether-nn"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Neural network layers on the native Aether autograd engine"
+
+[dependencies]
+aether-tensor = { path = "../aether-tensor" }
+aether-autograd = { path = "../aether-autograd" }

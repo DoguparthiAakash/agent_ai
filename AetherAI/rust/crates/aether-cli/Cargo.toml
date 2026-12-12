@@ -1,0 +1,21 @@
+[package]
+name = "aether-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Aether native command line tools"
+
+[[bin]]
+name = "aether"
+path = "src/main.rs"
+
+[dependencies]
+aether-tensor = { path = "../aether-tensor" }
+aether-tokenizer = { path = "../aether-tokenizer" }
+aether-transformer = { path = "../aether-transformer" }
+aether-inference = { path = "../aether-inference" }
+aether-quantization = { path = "../aether-quantization" }
+aether-training = { path = "../aether-training" }
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true

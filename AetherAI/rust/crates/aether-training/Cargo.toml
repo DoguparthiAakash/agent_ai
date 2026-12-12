@@ -1,0 +1,13 @@
+[package]
+name = "aether-training"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Native small-model training loops and examples"
+
+[dependencies]
+aether-tensor = { path = "../aether-tensor" }
+aether-autograd = { path = "../aether-autograd" }
+aether-nn = { path = "../aether-nn" }
+serde.workspace = true
+serde_json.workspace = true
