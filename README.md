@@ -55,3 +55,10 @@ A model "more powerful than" a frontier assistant cannot be produced from this
 pipeline alone — that requires industrial-scale compute and data. This repo gives
 you a correct, extensible foundation: architecture, tokenizer, data pipeline and
 training loop all match the standard GPT recipe used by real code LLMs.
+
+## Documentation
+
+- [`docs/index.html`](docs/index.html) — website: the code model from scratch, training methods, usage, open data and contributions (has a light/dark theme switch)
+- [`docs/agent_ai-documentation.md`](docs/agent_ai-documentation.md) — full documentation (Markdown)
+- [`docs/agent_ai-documentation.pdf`](docs/agent_ai-documentation.pdf) — same documentation as PDF
+- [`docs/agent_ai-documentation.docx`](docs/agent_ai-documentation.docx) — same documentation as Word
