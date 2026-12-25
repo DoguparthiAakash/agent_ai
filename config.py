@@ -20,20 +20,20 @@ CODE_EXTENSIONS = (
 )
 
 # --- Tokenizer ---
-VOCAB_SIZE = 2048          # BPE vocab size (byte-level fallback covers any language)
+VOCAB_SIZE = 1024          # BPE vocab size (byte-level fallback covers any language)
 
 # --- Model architecture (nano scale; scale up for real training) ---
-BLOCK_SIZE = 512           # context length in tokens
-N_LAYER = 6
-N_HEAD = 6
-N_EMBD = 384
+BLOCK_SIZE = 256           # context length in tokens
+N_LAYER = 4
+N_HEAD = 4
+N_EMBD = 256
 DROPOUT = 0.1
 BIAS = False               # no bias in Linears/LayerNorm (like GPT-2 mods)
 
 # --- Training ---
 BATCH_SIZE = 16
-MAX_ITERS = 5000
-EVAL_INTERVAL = 250
+MAX_ITERS = 2000
+EVAL_INTERVAL = 200
 EVAL_ITERS = 20
 LEARNING_RATE = 3e-4
 WEIGHT_DECAY = 0.1

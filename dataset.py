@@ -1,6 +1,8 @@
 """Packs all source files in data/ into one token stream and serves
 fixed-length (block_size) random windows for training."""
 
+import os
+
 import numpy as np
 import torch
 
@@ -33,8 +35,12 @@ def get_batch(tokens: torch.Tensor, batch_size: int, block_size: int, device: st
 
 class Corpus:
     def __init__(self):
-        arr = build_token_array()
-        self.tokens = torch.from_numpy(arr)
+        cached = os.path.join(config.DATA_DIR, "tokens.npy")
+        if os.path.exists(cached):
+            arr = np.load(cached)
+        else:
+            arr = build_token_array()
+        self.tokens = torch.from_numpy(arr.astype(np.int64))
 
     def __len__(self):
         return len(self.tokens)
