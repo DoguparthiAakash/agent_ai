@@ -25,7 +25,8 @@ The repository's description on GitHub is "an ai agent built upon my curiosity".
 | Created (upstream) | 28 December 2025 |
 | Last push | 25 December 2026 |
 | Languages | Python 364 KB, Rust 217 KB, Jupyter Notebook 24 KB, HTML 22 KB, CSS 4 KB, Batch 1.6 KB, JavaScript 1.2 KB, Shell 0.3 KB |
-| Tracked files | 172 |
+| Tracked files | 177 |
+| Documentation | docs/ — website (index.html) and this document (.md, .pdf, .docx) |
 | Repository size | about 375 MB (mostly trained .pt checkpoints) |
 | Licence | none at the repository root; the AetherAI sub-project is MIT |
 | Stars | 2 on the upstream repository, 0 on the fork |
@@ -83,7 +84,7 @@ The newest part of the repository is a complete, readable GPT training recipe in
 
 - Starts from 256 raw byte tokens, so any UTF-8 text, in any programming language, can be encoded and decoded.
 - Learns merges by repeatedly replacing the most frequent adjacent pair. It stops when the best pair appears fewer than 2 times, which prevents over-merging on small corpora.
-- Vocabulary = 256 + number of merges, up to VOCAB_SIZE = 1024. Merges are saved as JSON ("a b": new_id) in tokenizer.json.
+- Vocabulary = 256 + number of merges, up to VOCAB_SIZE = 1024. Merges are saved as JSON ("a b": new_id) in tokenizer.json; the committed file holds 1,024 vocabulary entries (768 merges).
 - encode() applies merges in learned priority order; decode() expands tokens back to bytes and decodes UTF-8 with replacement characters.
 - python tokenizer.py --train builds the tokenizer from data/; --test 'text' round-trips a string and reports the token ids.
 
@@ -124,6 +125,7 @@ The newest part of the repository is a complete, readable GPT training recipe in
 | Item | Result |
 | --- | --- |
 | Tokenizer | byte-level BPE, 1,024-token vocabulary, trained on a 1 MB corpus sample (README) |
+| Tokenizer file | tokenizer.json, 12 KB, 768 merges, committed in c079571 (see section 7: it is not valid JSON) |
 | Corpus | 3 MB of input.txt, 1,290,312 tokens after BPE |
 | Model | 4 layers, 4 heads, 256 dims = 3,475,712 parameters (README). config.parameter_count() returns 3,475,456 because it omits the final LayerNorm's 256 weights. |
 | Training | 2,000 iterations, batch 16 x block 256, AdamW with warm-up and cosine decay |
@@ -297,6 +299,7 @@ aether serve --model my-model
 | 12 Dec 2026 | Nux-Lang | "Main developments and some changes in the project" | AetherAI (Python and Rust) |
 | 25 Dec 2026 | Nux-Lang | "Add GPT-style code-LLM training pipeline..." | config, tokenizer, dataset, model, train, generate, README |
 | 25 Dec 2026 | Nux-Lang | "Add trained-model artifacts..." | SAMPLES.md, build_tokens.py, trained model.pt, README results |
+| 25 Dec 2026 | Nux-Lang | "Add trained BPE tokenizer (1024 vocab...)" | tokenizer.json (1,024 vocabulary entries, 768 merges) |
 
 
 ### 6.2 Contribution map
@@ -316,20 +319,20 @@ aether serve --model my-model
 ### 6.3 How to contribute
 
 - Fork Nux-Lang/agent_ai (or the upstream repository), create a branch and open a pull request. The repository has issues enabled and no open issues at the time of writing.
-- Highest-value first contributions: a real code corpus, a larger config, a tokenizer.json in version control, a top-level LICENSE, and tests for the training loop.
+- Highest-value first contributions: a real code corpus, a larger config, a fix for the tokenizer.json brace, a top-level LICENSE, and tests for the training loop.
 
 
 ## 7. Limits, honest notes and roadmap
 
 - Scale: 3.48 million parameters and 1.29 million tokens is a teaching-scale run. The loss fell from 6.99 to 3.60, but the samples are not usable code. Scaling in config.py (for example 12 layers, 12 heads and 768 dims, about 125 million parameters) needs a GPU and a much larger, licensed code corpus.
 - Data mismatch: input.txt is ICLR paper prose, not code. The pipeline's code extensions are ready; the corpus is not.
-- Artifacts: tokenizer.json is referenced by the README and the scripts but is not committed; build_tokens.py reads data/input.txt while the corpus file sits at the repository root.
+- Artifacts: tokenizer.json is now committed (12 KB, 768 merges) but it is not valid JSON: it ends with one extra closing brace, so tokenizer.load() raises JSONDecodeError. build_tokens.py also reads data/input.txt while the corpus file sits at the repository root.
 - Ports: the comment in app/train_server.py says 8002; the documentation and start scripts use 8001.
 - Repository hygiene: __pycache__ files and several large .pt checkpoints are committed; the repository is about 375 MB.
 - Licence: there is no root LICENSE.
 - AetherAI: the Rust server documents its own limits (no tool calls, no logprobs, no multi-model routing, no batching across requests).
 
-Suggested roadmap: replace the corpus with licensed code, commit tokenizer.json, scale on GPU or Colab, add evaluation (perplexity, pass@k), connect AetherAI's quantise, export and serve steps to the Sail app, and add tests for the training loop.
+Suggested roadmap: replace the corpus with licensed code, fix the tokenizer.json brace, scale on GPU or Colab, add evaluation (perplexity, pass@k), connect AetherAI's quantise, export and serve steps to the Sail app, and add tests for the training loop.
 
 
 ## 8. Glossary

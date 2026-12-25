@@ -253,7 +253,7 @@ footer{border-top:1px solid var(--rule);background:var(--surface);padding:44px 0
       </div>
       <div class="hero-meta">
         <span>Python &amp; Rust</span>
-        <span>172 tracked files</span>
+        <span>177 tracked files</span>
         <span>Updated 25 Dec 2026</span>
         <span>Fork of DoguparthiAakash/agent_ai</span>
       </div>
@@ -283,7 +283,7 @@ footer{border-top:1px solid var(--rule);background:var(--surface);padding:44px 0
           <h3>Code-LLM pipeline</h3>
           <p>A complete GPT training recipe in seven files: byte-level BPE, a packed token stream, a pre-norm
             transformer, an AdamW loop and a sampler.</p>
-          <div class="files">config.py · tokenizer.py · dataset.py · model.py · train.py · generate.py · build_tokens.py</div>
+          <div class="files">config.py · tokenizer.py · tokenizer.json · dataset.py · model.py · train.py · generate.py · build_tokens.py</div>
           <span class="tag">Added 25 Dec 2026</span>
         </article>
         <article class="card reveal">
@@ -537,6 +537,7 @@ aether generate --model my-model \
         <div class="tl-item reveal"><div class="when">12 Dec 2026</div><div class="what">AetherAI (Python and Rust)</div><div class="who">Nux-Lang · “Main developments and some changes in the project”</div></div>
         <div class="tl-item reveal"><div class="when">25 Dec 2026</div><div class="what">GPT-style code-LLM training pipeline</div><div class="who">Nux-Lang · config, tokenizer, dataset, model, train, generate, README</div></div>
         <div class="tl-item reveal"><div class="when">25 Dec 2026</div><div class="what">Trained-model artifacts</div><div class="who">Nux-Lang · SAMPLES.md, build_tokens.py, trained model.pt, README results</div></div>
+        <div class="tl-item reveal"><div class="when">25 Dec 2026</div><div class="what">Trained BPE tokenizer committed</div><div class="who">Nux-Lang · tokenizer.json (1,024 vocabulary entries, 768 merges)</div></div>
       </div>
       <div class="table-wrap">
         <table>
@@ -553,7 +554,7 @@ aether generate --model my-model \
       </div>
       <ul class="clean">
         <li><strong>How to contribute</strong> — fork the repository, create a branch, open a pull request. Issues are enabled; there are no open issues at the time of writing.</li>
-        <li><strong>Highest-value first</strong> — a real code corpus, a larger config, a committed <code>tokenizer.json</code>, a top-level LICENSE, and tests for the training loop.</li>
+        <li><strong>Highest-value first</strong> — a real code corpus, a larger config, a fix for the <code>tokenizer.json</code> brace, a top-level LICENSE, and tests for the training loop.</li>
       </ul>
     </div>
   </section>
@@ -567,14 +568,14 @@ aether generate --model my-model \
       <ul class="clean">
         <li><strong>Scale</strong> — 3.48 million parameters on 1.29 million tokens. Loss fell from 6.99 to 3.60, but the samples are not usable code. Scaling to about 125 million parameters (12 layers, 12 heads, 768 dims) needs a GPU and a much larger licensed corpus.</li>
         <li><strong>Data mismatch</strong> — <code>input.txt</code> is ICLR paper prose, not code. The code extensions are ready; the corpus is not.</li>
-        <li><strong>Artifacts</strong> — <code>tokenizer.json</code> is referenced by the README and scripts but is not committed; <code>build_tokens.py</code> reads <code>data/input.txt</code> while the corpus sits at the repository root.</li>
+        <li><strong>Artifacts</strong> — <code>tokenizer.json</code> is now committed (12 KB, 768 merges) but it is not valid JSON: it ends with one extra closing brace, so <code>tokenizer.load()</code> raises JSONDecodeError. <code>build_tokens.py</code> also reads <code>data/input.txt</code> while the corpus sits at the repository root.</li>
         <li><strong>Ports</strong> — a comment in <code>app/train_server.py</code> says 8002; the docs and start scripts use 8001.</li>
         <li><strong>Repository hygiene</strong> — <code>__pycache__</code> files and several large <code>.pt</code> checkpoints are committed; the repository is about 375 MB.</li>
         <li><strong>Licence</strong> — there is no root LICENSE.</li>
       </ul>
       <div class="callout reveal">
         <div class="ct">Suggested roadmap</div>
-        <p>Replace the corpus with licensed code · commit <code>tokenizer.json</code> · scale on GPU or Colab ·
+        <p>Replace the corpus with licensed code · fix the <code>tokenizer.json</code> brace · scale on GPU or Colab ·
           add evaluation (perplexity, pass@k) · connect AetherAI’s quantise, export and serve steps to the Sail
           app · add tests for the training loop.</p>
       </div>
